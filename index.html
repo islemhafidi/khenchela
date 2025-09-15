@@ -1,0 +1,1003 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>خريطة البلاغات المدنية</title>
+
+  <!-- Bootstrap 5 RTL CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.rtl.min.css" rel="stylesheet"/>
+  
+  <!-- Supabase JS -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.39.7/dist/umd/supabase.min.js"></script>
+  
+  <!-- Supabase Config -->
+  <script>
+    // Supabase configuration
+    window.supabaseConfig = {
+      url: 'https://zccbdsshckadfvoexztn.supabase.co',
+      key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpjY2Jkc3NoY2thZGZ2b2V4enRuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTc4NjAyMDIsImV4cCI6MjA3MzQzNjIwMn0.XErzcX_nvfiLlsa5RaZda6601SZlU6z8jX7J9nM-zoM',
+      initSupabase: function() {
+        if (!window.supabase) {
+          window.supabase = supabase.createClient(this.url, this.key);
+          console.log('Supabase initialized');
+        }
+        return window.supabase;
+      },
+      getReports: async function() {
+        try {
+          const supabase = this.initSupabase();
+          const { data, error } = await supabase
+            .from('reports')
+            .select('*')
+            .order('created_at', { ascending: false });
+          
+          return { reports: data, error };
+        } catch (err) {
+          console.error('Error fetching reports:', err);
+          return { reports: [], error: err };
+        }
+      },
+      saveReport: async function(reportData) {
+        try {
+          const supabase = this.initSupabase();
+          const { data, error } = await supabase
+            .from('reports')
+            .insert([reportData])
+            .select();
+          
+          return { report: data?.[0], error };
+        } catch (err) {
+          console.error('Error saving report:', err);
+          return { report: null, error: err };
+        }
+      }
+    };
+  </script>
+
+  <!-- Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+
+  <style>
+    /* Fixed color variables without dark mode */
+    :root{
+      --background:#ffffff; --foreground:#0f172a; --card:#f8fafc; --card-foreground:#0f172a;
+      --primary:#7c3aed; --primary-foreground:#ffffff; --secondary:#f1f5f9; --secondary-foreground:#0f172a;
+      --muted:#f1f5f9; --muted-foreground:#64748b; --accent:#f1f5f9; --border:#e2e8f0;
+      --input:#f8fafc; --ring:#7c3aed; --blur-overlay: rgba(255,255,255,.35);
+    }
+
+    /* خلفية بصورة + بلور */
+    .body-bg-blur::before{
+      content:""; position:fixed; inset:0; z-index:-1;
+      background:
+        linear-gradient(0deg, rgba(255,255,255,.35), rgba(255,255,255,.35)),
+        url("image.png") center/cover no-repeat;  /* ← عدّل مسار الصورة لو أردت */
+      filter: blur(18px);
+      transform: scale(1.08);
+    }
+
+    *{margin:0;padding:0;box-sizing:border-box}
+    body{
+      font-family:'DM Sans','Space Grotesk',-apple-system,BlinkMacSystemFont,sans-serif;
+      background:var(--background); color:var(--foreground); line-height:1.6;
+    }
+    .container{max-width:1400px; margin:0 auto; padding:0 24px}
+
+    section{padding:48px 0}
+    .section-title{font-family:'Space Grotesk',sans-serif; font-weight:700; margin-bottom:12px}
+    .section-sub{color:var(--muted-foreground); margin-bottom:24px}
+    :target::before{ content:""; display:block; height:80px; margin-top:-80px }
+
+    /* إحصائيات و بطاقات عامة */
+    .stats{display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:20px; margin:16px 0 32px}
+    .stat-card{background:var(--card); border:1px solid var(--border); border-radius:16px; padding:24px; text-align:center; position:relative; overflow:hidden; transition:.3s}
+    .stat-card::before{content:''; position:absolute; top:0; left:0; right:0; height:3px; background:linear-gradient(90deg,var(--primary),#a855f7)}
+    .stat-card:hover{transform:translateY(-4px); box-shadow:0 8px 32px rgba(139,92,246,.15); border-color:var(--primary)}
+    .stat-number{font-size:42px; font-weight:700; color:var(--primary); margin-bottom:8px; font-family:'Space Grotesk',sans-serif}
+    .stat-label{color:var(--muted-foreground); font-size:13px; letter-spacing:.5px}
+
+    .card{background:var(--card); border:1px solid var(--border); border-radius:16px; padding:24px; margin-bottom:24px; box-shadow:0 4px 16px rgba(0,0,0,.08); transition:.3s}
+    .card:hover{box-shadow:0 8px 32px rgba(139,92,246,.12)}
+    .btn.primary{background:linear-gradient(135deg,var(--primary),#a855f7); color:#fff; border:none}
+    .btn.primary:hover{opacity:.95; transform:translateY(-1px)}
+    .admin-only{display:none}
+    .admin-mode .admin-only{display:block}
+
+    .two-col{display:grid; grid-template-columns:1fr 1fr; gap:24px; align-items:start}
+    @media (max-width:992px){ .two-col{grid-template-columns:1fr} }
+
+    /* نموذج البلاغات */
+    #reportForm{display:grid; gap:16px}
+    #reportForm .field{display:flex; flex-direction:column; gap:8px}
+    #reportForm label{font-weight:600; color:var(--foreground); margin:0}
+    #reportForm input,#reportForm textarea,#reportForm select{width:100%}
+    #reportForm textarea{min-height:120px; resize:vertical}
+    #reportForm .row-2{display:grid; grid-template-columns:1fr 1fr; gap:12px}
+    @media (max-width: 768px){ #reportForm .row-2{grid-template-columns:1fr} }
+
+    /* رافع الصور */
+    .uploader{display:grid; grid-template-columns:1fr 1fr; gap:16px}
+    @media (max-width: 768px){ .uploader{grid-template-columns:1fr} }
+    .upload-box{border:2px dashed var(--border); border-radius:12px; padding:20px; text-align:center; background:var(--muted); transition:.3s}
+    .upload-box:hover{border-color:var(--primary); background:var(--accent)}
+    .upload-box input[type="file"]{display:none}
+    .upload-box label{cursor:pointer; color:var(--primary); font-weight:600; display:block; padding:12px; border-radius:8px}
+    .preview{margin-top:10px}
+    .preview img{max-width:100%; height:auto; border-radius:8px}
+
+    /* شبكة عرض الصور (مثل الأمثلة المرسلة) */
+    .gallery-grid{
+      display:grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap:28px;
+    }
+    @media (max-width: 992px){
+      .gallery-grid{ grid-template-columns:1fr }
+    }
+    @media (min-width: 1400px){
+      .gallery-grid{ grid-template-columns: repeat(3, minmax(0, 1fr)) }
+    }
+    .gallery-item{
+      position:relative; overflow:hidden; border-radius:16px;
+      background:var(--card); box-shadow:0 10px 24px rgba(0,0,0,.12);
+      transition:transform .25s ease, box-shadow .25s ease;
+    }
+    .gallery-item:hover{ transform:translateY(-4px); box-shadow:0 14px 32px rgba(0,0,0,.18) }
+    .gallery-img{ width:100%; height:280px; object-fit:cover; display:block }
+    .gallery-actions{
+      position:absolute; top:10px; left:10px; display:none; gap:8px;
+    }
+    .admin-mode .gallery-actions{ display:flex }
+  </style>
+</head>
+
+<body class="body-bg-blur">
+
+  <!-- Navbar -->
+  <nav class="navbar navbar-expand-lg navbar-light bg-light sticky-top">
+    <div class="container">
+      <a class="navbar-brand fw-bold" href="#">النقاط السوداء في مدينة خنشلة</a>
+
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarSupportedContent"
+              aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="تبديل القائمة">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+
+      <div class="collapse navbar-collapse" id="navbarSupportedContent">
+        <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+          <li class="nav-item"><a class="nav-link" href="#reports">البلاغات</a></li>
+          <li class="nav-item"><a class="nav-link" href="#photos">عرض الصور</a></li>
+          <li class="nav-item"><a class="nav-link" href="#support">الدعم</a></li>
+        </ul>
+
+        <div class="d-flex">
+          <!-- أزرار تسجيل الدخول/التسجيل -->
+          <a id="loginBtn" href="login.html" class="btn btn-sm btn-outline-primary me-2">تسجيل الدخول</a>
+          <a id="registerBtn" href="register.html" class="btn btn-sm btn-outline-success me-2">إنشاء حساب</a>
+          <!-- زر الإدارة -->
+          <button class="btn btn-sm btn-primary me-2" type="button" onclick="toggleAdmin()">وضع الإدارة</button>
+          <!-- زر تسجيل الخروج -->
+          <button id="logoutBtn" class="btn btn-sm btn-danger" type="button" onclick="logout()">تسجيل الخروج</button>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <main>
+
+    <!-- SECTION: البلاغات -->
+    <section id="reports">
+      <div class="container">
+        <h2 class="section-title">البلاغات</h2>
+        <p class="section-sub">أرسل بلاغًا جديدًا وتابع حالة البلاغات المسجّلة.</p>
+
+        <div class="stats">
+          <div class="stat-card"><div class="stat-number" id="total-reports">0</div><div class="stat-label">إجمالي البلاغات</div></div>
+          <div class="stat-card"><div class="stat-number" id="new-reports">0</div><div class="stat-label">جديدة</div></div>
+          <div class="stat-card"><div class="stat-number" id="in-progress-reports">0</div><div class="stat-label">قيد المعالجة</div></div>
+          <div class="stat-card"><div class="stat-number" id="resolved-reports">0</div><div class="stat-label">تم الحل</div></div>
+        </div>
+
+        <div class="two-col">
+          <!-- نموذج البلاغ -->
+          <div class="form-section">
+            <div class="card">
+              <h3 class="mb-3">إضافة بلاغ جديد</h3>
+
+              <form id="reportForm">
+                <div class="field">
+                  <label for="title">العنوان</label>
+                  <input class="form-control" type="text" id="title" required placeholder="أدخل عنوان البلاغ">
+                </div>
+
+                <div class="field">
+                  <label for="description">الوصف</label>
+                  <textarea class="form-control" id="description" maxlength="500" required placeholder="وصف تفصيلي للمشكلة"></textarea>
+                </div>
+
+                <div class="field">
+                  <label for="district">اسم الحي</label>
+                  <input class="form-control" type="text" id="district" required placeholder="اسم الحي أو المنطقة">
+                </div>
+
+                <div class="row-2">
+                  <div class="field">
+                    <label for="commune">البلدية</label>
+                    <select class="form-select" id="commune" required>
+                      <option value="">اختر البلدية</option>
+                      <option>عين الطويلة</option><option>بابار</option><option>بغاي</option><option>بوحمامة</option><option>ششار</option><option>شلية</option>
+                      <option>جلال</option><option>الحامة</option><option>المحمل</option><option>الولجة</option><option>انسيغة</option><option>قايس</option>
+                      <option>خنشلة</option><option>خيران</option><option>لمصارة</option><option>متوسة</option><option>أولاد رشاش</option><option>الرميلة</option>
+                      <option>طامزة</option><option>تاوزيانت</option><option>يابوس</option>
+                    </select>
+                  </div>
+
+                  <div class="field">
+                    <label for="category">الفئة</label>
+                    <select class="form-select" id="category">
+                      <option value="lighting">💡 إنارة</option>
+                      <option value="pothole">🕳️ حفر</option>
+                      <option value="waste">🗑️ نفايات</option>
+                      <option value="water">💧 مياه</option>
+                      <option value="works">🚧 أشغال</option>
+                      <option value="other">📋 أخرى</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="row-2 admin-only">
+                  <div class="field">
+                    <label for="priority">الأولوية</label>
+                    <select class="form-select" id="priority">
+                      <option value="low">منخفضة</option>
+                      <option value="medium" selected>متوسطة</option>
+                      <option value="high">عالية</option>
+                      <option value="urgent">عاجلة</option>
+                    </select>
+                  </div>
+
+                  <div class="field">
+                    <label for="internalNote">ملاحظة داخلية (لا تظهر للعامة)</label>
+                    <textarea class="form-control" id="internalNote" placeholder="تفاصيل تقنية، تواصل مع مصلحة كذا..."></textarea>
+                  </div>
+                </div>
+
+                <div class="uploader my-2">
+                  <div class="upload-box">
+                    <label for="before">📷 صورة قبل الأشغال</label>
+                    <input type="file" id="before" accept="image/*">
+                    <div class="preview" id="prev-before"></div>
+                  </div>
+                  <div class="upload-box">
+                    <label for="after">📷 صورة بعد الأشغال</label>
+                    <input type="file" id="after" accept="image/*">
+                    <div class="preview" id="prev-after"></div>
+                  </div>
+                </div>
+
+                <button class="btn primary" type="submit">📤 إرسال البلاغ</button>
+              </form>
+            </div>
+          </div>
+
+          <!-- قائمة البلاغات (عينات) -->
+          <div class="gallery-section">
+            <div class="card">
+              <h3 class="mb-3">البلاغات - Les Rapports</h3>
+
+              <div class="row g-2 mb-3">
+                <div class="col-12 col-md-4">
+                  <select id="filterCategory" class="form-select">
+                    <option value="">جميع الفئات</option>
+                    <option value="lighting">💡 إنارة</option>
+                    <option value="pothole">🕳️ حفر</option>
+                    <option value="waste">🗑️ نفايات</option>
+                    <option value="water">💧 مياه</option>
+                    <option value="works">🚧 أشغال</option>
+                    <option value="other">📋 أخرى</option>
+                  </select>
+                </div>
+                <div class="col-12 col-md-4">
+                  <select id="filterStatus" class="form-select">
+                    <option value="">جميع الحالات</option>
+                    <option value="new">جديدة</option>
+                    <option value="in-progress">قيد المعالجة</option>
+                    <option value="resolved">تم الحل</option>
+                  </select>
+                </div>
+                <div class="col-12 col-md-4">
+                  <select id="filterCommune" class="form-select">
+                    <option value="">جميع البلديات</option>
+                    <option>خنشلة</option><option>بابار</option><option>بغاي</option>
+                  </select>
+                </div>
+              </div>
+
+              <div id="reportsGallery" style="display:grid;gap:16px;max-height:600px;overflow-y:auto;">
+                <!-- بطاقات عينة -->
+                <div class="report-card" style="background:var(--muted);border:1px solid var(--border);border-radius:12px;padding:16px;">
+                  <div class="d-flex justify-content-between align-items-start mb-2">
+                    <div>
+                      <h4 class="mb-1" style="font-size:16px;">إصلاح حفرة في الطريق الرئيسي</h4>
+                      <div style="display:flex;gap:8px;font-size:12px;color:var(--muted-foreground);">
+                        <span>🕳️</span><span>الحي المدينة</span><span>•</span><span>بلدية الحامة</span>
+                      </div>
+                    </div>
+                    <span class="badge" style="background:#ef4444;">عالية</span>
+                  </div>
+                  <p class="mb-2" style="color:var(--muted-foreground);">حفرة كبيرة في الطريق الرئيسي تسبب خطر على المرور ويحتاج إصلاح عاجل</p>
+                  <div class="d-flex justify-content-between" style="font-size:12px;">
+                    <span style="color:var(--muted-foreground);">التاريخ: 15-01-2024</span>
+                    <span class="badge" style="background:var(--primary);">جديدة</span>
+                  </div>
+                </div>
+
+                <div class="report-card" style="background:var(--muted);border:1px solid var(--border);border-radius:12px;padding:16px;">
+                  <div class="d-flex justify-content-between align-items-start mb-2">
+                    <div>
+                      <h4 class="mb-1" style="font-size:16px;">عطل في الإنارة العامة</h4>
+                      <div style="display:flex;gap:8px;font-size:12px;color:var(--muted-foreground);">
+                        <span>💡</span><span>حي المعالجة</span><span>•</span><span>بلدية بابار</span>
+                      </div>
+                    </div>
+                    <span class="badge" style="background:#f59e0b;">متوسطة</span>
+                  </div>
+                  <p class="mb-2" style="color:var(--muted-foreground);">عمود الإنارة لا يعمل منذ أسبوع مما يسبب ظلام في المنطقة</p>
+                  <div class="d-flex justify-content-between" style="font-size:12px;">
+                    <span style="color:var(--muted-foreground);">التاريخ: 14-01-2024</span>
+                    <span class="badge" style="background:#f59e0b;">قيد المعالجة</span>
+                  </div>
+                </div>
+
+              </div> <!-- /reportsGallery -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION: عرض الصور -->
+    <section id="photos">
+      <div class="container">
+        <h2 class="section-title">عرض الصور</h2>
+        <p class="section-sub">ارفع صور قبل/بعد الأشغال واستعرضها في المعرض.</p>
+
+        <!-- رفع الصور: يظهر للأدمن فقط -->
+        <div class="card admin-only">
+          <h3 class="mb-3">رفع صور</h3>
+          <div class="uploader">
+            <div class="upload-box" id="dropZone">
+              <strong>أفلت الصور هنا</strong>
+              <div class="text-muted" style="font-size:13px;">يدعم السحب والإفلات</div>
+            </div>
+            <div class="upload-box">
+              <label>📷 اختر صورًا
+                <input type="file" id="imageUpload" accept="image/*" multiple>
+              </label>
+              <div class="text-muted" style="font-size:13px;">يمكنك سحب الصور وإفلاتها هنا أيضًا.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- شبكة العرض -->
+        <div class="card">
+          <div id="photoGrid" class="gallery-grid">
+            <!-- يتم توليد العناصر هنا -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION: الدعم -->
+    <section id="support">
+      <div class="container">
+        <h2 class="section-title">الدعم</h2>
+        <p class="section-sub">تواصل معنا أو اطّلع على الأسئلة الشائعة.</p>
+
+        <div class="row g-3">
+          <div class="col-12 col-lg-6">
+            <div class="card">
+              <h3>اتصل بنا</h3>
+              <form id="supportForm">
+                <div class="mb-2">
+                  <label for="sName" class="form-label">الاسم</label>
+                  <input class="form-control" type="text" id="sName" required>
+                </div>
+                <div class="mb-2">
+                  <label for="sEmail" class="form-label">البريد الإلكتروني</label>
+                  <input class="form-control" type="email" id="sEmail" required>
+                </div>
+                <div class="mb-2">
+                  <label for="sMsg" class="form-label">الرسالة</label>
+                  <textarea class="form-control" id="sMsg" rows="4" required></textarea>
+                </div>
+                <button class="btn primary" type="submit">إرسال</button>
+              </form>
+            </div>
+          </div>
+
+          <div class="col-12 col-lg-6">
+            <div class="card">
+              <h3>الأسئلة الشائعة</h3>
+              <div class="accordion" id="faq">
+                <div class="accordion-item">
+                  <h2 class="accordion-header" id="q1">
+                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#a1">
+                      كيف أرسل بلاغًا جديدًا؟
+                    </button>
+                  </h2>
+                  <div id="a1" class="accordion-collapse collapse" data-bs-parent="#faq">
+                    <div class="accordion-body">من قسم البلاغات، املأ الحقول المطلوبة ثم اضغط "إرسال البلاغ".</div>
+                  </div>
+                </div>
+                <div class="accordion-item">
+                  <h2 class="accordion-header" id="q2">
+                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#a2">
+                      كيف أتابع حالة البلاغ؟
+                    </button>
+                  </h2>
+                  <div id="a2" class="accordion-collapse collapse" data-bs-parent="#faq">
+                    <div class="accordion-body">ستظهر الحالة بجانب كل بطاقة بلاغ ضمن قسم البلاغات.</div>
+                  </div>
+                </div>
+                <div class="accordion-item">
+                  <h2 class="accordion-header" id="q3">
+                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#a3">
+                      هل يمكن رفع أكثر من صورة؟
+                    </button>
+                  </h2>
+                  <div id="a3" class="accordion-collapse collapse" data-bs-parent="#faq">
+                    <div class="accordion-body">نعم، من قسم "عرض الصور" يمكنك اختيار عدة صور دفعة واحدة.</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div> <!-- /row -->
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Bootstrap Bundle -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  
+  <!-- Supabase -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.39.7/dist/umd/supabase.min.js"></script>
+  <script src="supabase-config.js"></script>
+
+  <script>
+    // ========= إعدادات عامة =========
+    const ADMIN_PASS = 'admin123'; // ← غيّر كلمة مرور الإدارة هنا
+    const GALLERY_KEY = 'galleryImages';
+    const LOGIN_STATUS_KEY = 'loginStatus';
+
+    // Check if user is authenticated, redirect to landing page if not
+    function checkAuth() {
+      const user = localStorage.getItem('user');
+      if (!user) {
+        window.location.href = 'landing.html';
+        return false;
+      }
+      return true;
+    }
+
+    // Redirect non-authenticated users immediately
+    if (!checkAuth()) {
+      // This prevents the rest of the script from running if redirected
+      throw new Error('Redirecting to landing page');
+    }
+
+    // Supabase initialization
+     const SUPABASE_URL = window.supabaseConfig.url;
+     const SUPABASE_KEY = window.supabaseConfig.key;
+     
+     // Initialize Supabase client
+     const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+     
+     // Use the initSupabase function from supabaseConfig
+     function initSupabase() {
+       return window.supabaseConfig.initSupabase();
+     }
+
+    // Theme function removed as dark mode has been removed
+
+    function toggleAdmin(){
+      const isAdmin = document.body.classList.contains('admin-mode');
+      if(!isAdmin){
+        const pass = prompt('أدخل كلمة مرور الإدارة:');
+        if(pass !== ADMIN_PASS){ alert('كلمة المرور غير صحيحة'); return; }
+        // تسجيل الدخول
+        localStorage.setItem(LOGIN_STATUS_KEY, 'true');
+        document.getElementById('logoutBtn').style.display = 'block';
+      } else {
+        // تسجيل الخروج عند إلغاء وضع الإدارة
+        localStorage.removeItem('adminMode');
+        document.body.classList.remove('admin-mode');
+        window.location.href = 'landing.html';
+        logout();
+        return;
+      }
+      document.body.classList.toggle('admin-mode');
+      localStorage.setItem('adminMode', document.body.classList.contains('admin-mode'));
+    }
+    
+    async function logout() {
+      try {
+        // تسجيل الخروج من Supabase
+        const { error } = await supabaseClient.auth.signOut();
+        if (error) throw error;
+        
+        // إزالة حالة تسجيل الدخول
+        localStorage.removeItem(LOGIN_STATUS_KEY);
+        localStorage.removeItem('adminMode');
+        localStorage.removeItem('userEmail');
+        localStorage.removeItem('userName');
+        localStorage.removeItem('userId');
+        localStorage.removeItem('user'); // Remove user session data
+        
+        document.body.classList.remove('admin-mode');
+        document.getElementById('logoutBtn').style.display = 'none';
+        document.getElementById('loginBtn').style.display = 'block';
+        document.getElementById('registerBtn').style.display = 'block';
+        
+        alert('تم تسجيل الخروج بنجاح');
+        
+        // Redirect to landing page after logout
+        window.location.href = 'landing.html';
+      } catch (error) {
+        console.error('خطأ في تسجيل الخروج:', error.message);
+        alert('حدث خطأ أثناء تسجيل الخروج');
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', async ()=>{
+      // وضع الإدارة محفوظ
+      if(localStorage.getItem('adminMode')==='true'){ document.body.classList.add('admin-mode'); }
+      
+      // التحقق من حالة تسجيل الدخول
+      let isLoggedIn = false;
+      
+      // التحقق من Supabase
+      try {
+        const { data: { user } } = await supabaseClient.auth.getUser();
+        if (user) {
+          isLoggedIn = true;
+          localStorage.setItem(LOGIN_STATUS_KEY, 'true');
+          localStorage.setItem('userEmail', user.email);
+          localStorage.setItem('userId', user.id);
+          
+          // محاولة الحصول على اسم المستخدم من البيانات
+          try {
+            const { data: userData, error: userError } = await supabaseClient
+              .from('profiles')
+              .select('full_name')
+              .eq('id', user.id)
+              .single();
+              
+            if (!userError && userData && userData.full_name) {
+              localStorage.setItem('userName', userData.full_name);
+            }
+          } catch (profileError) {
+            console.error('خطأ في جلب بيانات المستخدم:', profileError);
+          }
+        }
+      } catch (error) {
+        console.error('خطأ في التحقق من المستخدم:', error);
+      }
+      
+      // التحقق من localStorage كنسخة احتياطية
+      if (localStorage.getItem(LOGIN_STATUS_KEY) === 'true') {
+        isLoggedIn = true;
+      }
+      
+      // تحديث واجهة المستخدم بناءً على حالة تسجيل الدخول
+      if (isLoggedIn) {
+        document.getElementById('logoutBtn').style.display = 'block';
+        document.getElementById('loginBtn').style.display = 'none';
+        document.getElementById('registerBtn').style.display = 'none';
+      } else {
+        document.getElementById('logoutBtn').style.display = 'none';
+        document.getElementById('loginBtn').style.display = 'block';
+        document.getElementById('registerBtn').style.display = 'block';
+      }
+
+      // تأثير hover لبطاقات البلاغات
+      document.querySelectorAll('.report-card').forEach(card=>{
+        card.addEventListener('mouseenter',function(){ this.style.transform='translateY(-2px)'; this.style.boxShadow='0 8px 24px rgba(139,92,246,.15)'; this.style.borderColor='var(--primary)'; });
+        card.addEventListener('mouseleave',function(){ this.style.transform='translateY(0)'; this.style.boxShadow='none'; this.style.borderColor='var(--border)'; });
+      });
+
+      // عرض الصور المحفوظة
+      renderGallery();
+    });
+
+    // ========= رفع الصور (للأدمن فقط) =========
+    const imageUpload = document.getElementById('imageUpload');
+    const dropZone = document.getElementById('dropZone');
+
+    function handleFiles(files){
+      Array.from(files).forEach(file=>{
+        if(!file.type.startsWith('image/')) return;
+        const reader = new FileReader();
+        reader.onload = (ev)=> saveImage(ev.target.result);
+        reader.readAsDataURL(file);
+      });
+    }
+    function saveImage(dataUrl){
+      const arr = JSON.parse(localStorage.getItem(GALLERY_KEY) || '[]');
+      arr.unshift({src:dataUrl, ts: Date.now()}); // أحدث صورة في الأعلى
+      localStorage.setItem(GALLERY_KEY, JSON.stringify(arr));
+      renderGallery();
+    }
+
+    if(imageUpload){
+      imageUpload.addEventListener('change', (e)=> handleFiles(e.target.files));
+    }
+    if(dropZone){
+      dropZone.addEventListener('dragover', (e)=>{ e.preventDefault(); dropZone.classList.add('dragover'); });
+      dropZone.addEventListener('dragleave', ()=> dropZone.classList.remove('dragover'));
+      dropZone.addEventListener('drop', (e)=>{
+        e.preventDefault(); dropZone.classList.remove('dragover');
+        handleFiles(e.dataTransfer.files);
+      });
+    }
+
+    // ========= شبكة العرض =========
+    function renderGallery(){
+      const grid = document.getElementById('photoGrid');
+      if(!grid) return;
+      const arr = JSON.parse(localStorage.getItem(GALLERY_KEY) || '[]');
+      grid.innerHTML = '';
+
+      if(arr.length === 0){
+        grid.innerHTML = `<div class="text-muted">لا توجد صور بعد. فعّل وضع الإدارة لرفع صور.</div>`;
+        return;
+      }
+
+      arr.forEach((item, idx)=>{
+        const el = document.createElement('div');
+        el.className = 'gallery-item';
+        el.innerHTML = `
+          <img class="gallery-img" src="${item.src}" alt="photo-${idx}">
+          <div class="gallery-actions admin-only">
+            <button class="btn btn-sm btn-danger" data-index="${idx}">حذف</button>
+          </div>
+        `;
+        grid.appendChild(el);
+      });
+
+      // أزرار الحذف (تظهر في وضع الإدارة فقط)
+      grid.querySelectorAll('.gallery-actions .btn-danger').forEach(btn=>{
+        btn.addEventListener('click', function(){
+          const i = +this.getAttribute('data-index');
+          const arr = JSON.parse(localStorage.getItem(GALLERY_KEY) || '[]');
+          arr.splice(i,1);
+          localStorage.setItem(GALLERY_KEY, JSON.stringify(arr));
+          renderGallery();
+        });
+      });
+    }
+
+    // ========= إرسال نموذج البلاغ + معاينة قبل/بعد =========
+    // وظيفة لإضافة بلاغ جديد إلى معرض البلاغات
+    function addReportToGallery(data, prepend = true) {
+      const gallery = document.getElementById('reportsGallery');
+      if (!gallery) return;
+      
+      // تحويل فئة البلاغ إلى رمز
+      let categoryIcon = '📋';
+      switch(data.category) {
+        case 'lighting': categoryIcon = '💡'; break;
+        case 'pothole': categoryIcon = '🕳️'; break;
+        case 'waste': categoryIcon = '🗑️'; break;
+        case 'water': categoryIcon = '💧'; break;
+        case 'works': categoryIcon = '🚧'; break;
+      }
+      
+      // تحويل الأولوية إلى لون
+      let priorityColor = '#f59e0b'; // متوسطة
+      switch(data.priority) {
+        case 'low': priorityColor = '#10b981'; break;
+        case 'high': priorityColor = '#ef4444'; break;
+        case 'urgent': priorityColor = '#7c3aed'; break;
+      }
+      
+      // تنسيق التاريخ
+      const date = data.created_at ? new Date(data.created_at) : new Date();
+      const formattedDate = `${date.getDate()}-${date.getMonth()+1}-${date.getFullYear()}`;
+      
+      // تحديد حالة البلاغ
+      const status = data.status || 'new';
+      let statusText = 'جديدة';
+      let statusColor = 'var(--primary)';
+      
+      if (status === 'in_progress') {
+        statusText = 'قيد المعالجة';
+        statusColor = '#f59e0b';
+      } else if (status === 'resolved') {
+        statusText = 'تم الحل';
+        statusColor = '#10b981';
+      }
+      
+      // إنشاء عنصر البلاغ الجديد
+      const reportCard = document.createElement('div');
+      reportCard.className = 'report-card';
+      reportCard.dataset.id = data.id || '';
+      reportCard.style = 'background:var(--muted);border:1px solid var(--border);border-radius:12px;padding:16px;';
+      
+      // تحديد نص الأولوية
+      let priorityText = 'متوسطة';
+      if (data.priority === 'low') priorityText = 'منخفضة';
+      if (data.priority === 'high') priorityText = 'عالية';
+      if (data.priority === 'urgent') priorityText = 'عاجلة';
+      
+      reportCard.innerHTML = `
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <div>
+            <h4 class="mb-1" style="font-size:16px;">${data.title}</h4>
+            <div style="display:flex;gap:8px;font-size:12px;color:var(--muted-foreground);">
+              <span>${categoryIcon}</span><span>${data.district}</span><span>•</span><span>بلدية ${data.commune}</span>
+            </div>
+          </div>
+          <span class="badge" style="background:${priorityColor};">${priorityText}</span>
+        </div>
+        <p class="mb-2" style="color:var(--muted-foreground);">${data.description}</p>
+        <div class="d-flex justify-content-between" style="font-size:12px;">
+          <span style="color:var(--muted-foreground);">التاريخ: ${formattedDate}</span>
+          <span class="badge" style="background:${statusColor};">${statusText}</span>
+        </div>
+      `;
+      
+      // إضافة البلاغ الجديد في بداية أو نهاية المعرض
+      if (prepend) {
+        gallery.insertBefore(reportCard, gallery.firstChild);
+      } else {
+        gallery.appendChild(reportCard);
+      }
+      
+      return reportCard;
+    }
+    
+    // وظيفة لتحميل البلاغات من قاعدة البيانات
+    async function loadReports() {
+      try {
+        console.log('بدء تحميل البلاغات');
+        
+        // تفريغ معرض البلاغات
+        const gallery = document.getElementById('reportsGallery');
+        if (gallery) {
+          gallery.innerHTML = '<div class="text-center p-4">جاري تحميل البلاغات...</div>';
+        }
+        
+        // استخدام بيانات تجريبية للاختبار بدلاً من الاتصال بقاعدة البيانات
+        console.log('استخدام بيانات تجريبية للاختبار...');
+        
+        // بيانات تجريبية للاختبار
+        const mockReports = [
+          { 
+            id: 1, 
+            title: 'إصلاح حفرة في الطريق الرئيسي', 
+            description: 'حفرة كبيرة في الطريق الرئيسي تسبب خطر على المرور ويحتاج إصلاح عاجل',
+            district: 'الحي المدينة',
+            commune: 'الحامة',
+            category: 'pothole',
+            priority: 'high',
+            status: 'new',
+            created_at: '2024-01-15T10:30:00Z'
+          },
+          { 
+            id: 2, 
+            title: 'عطل في الإنارة العامة', 
+            description: 'عمود الإنارة لا يعمل منذ أسبوع مما يسبب ظلام في المنطقة',
+            district: 'حي المعالجة',
+            commune: 'بابار',
+            category: 'lighting',
+            priority: 'medium',
+            status: 'in_progress',
+            created_at: '2024-01-14T08:15:00Z'
+          },
+          { 
+            id: 3, 
+            title: 'تسرب مياه في الشارع', 
+            description: 'تسرب مياه كبير في شارع الاستقلال يسبب تجمع المياه',
+            district: 'وسط المدينة',
+            commune: 'خنشلة',
+            category: 'water',
+            priority: 'urgent',
+            status: 'resolved',
+            created_at: '2024-01-10T14:20:00Z'
+          }
+        ];
+        
+        // تفريغ المعرض قبل إضافة البلاغات
+        if (gallery) {
+          gallery.innerHTML = '';
+        }
+        
+        console.log(`تم تحضير ${mockReports.length} بلاغ تجريبي`);
+        
+        // إضافة البلاغات التجريبية إلى المعرض
+        if (mockReports.length > 0) {
+          mockReports.forEach(report => {
+            addReportToGallery(report, false);
+          });
+          console.log('تم عرض البلاغات التجريبية بنجاح');
+        } else {
+          console.log('لا توجد بلاغات لعرضها');
+          if (gallery) {
+            gallery.innerHTML = '<div class="text-center p-4">لا توجد بلاغات</div>';
+          }
+        }
+      } catch (err) {
+        console.error('Error in loadReports:', err);
+        const gallery = document.getElementById('reportsGallery');
+        if (gallery) {
+          gallery.innerHTML = `<div class="text-center p-4 text-danger">حدث خطأ أثناء تحميل البلاغات: ${err.message || 'خطأ غير معروف'}</div>`;
+        }
+      }
+    }
+    
+    // تحديث الإحصائيات
+    function updateStats(reports) {
+      if (!reports) return;
+      
+      const totalReports = reports.length;
+      const newReports = reports.filter(r => r.status === 'new').length;
+      const inProgressReports = reports.filter(r => r.status === 'in_progress').length;
+      const resolvedReports = reports.filter(r => r.status === 'resolved').length;
+      
+      document.getElementById('total-reports').textContent = totalReports;
+      document.getElementById('new-reports').textContent = newReports;
+      document.getElementById('in-progress-reports').textContent = inProgressReports;
+      document.getElementById('resolved-reports').textContent = resolvedReports;
+      
+      console.log('تم تحديث الإحصائيات:', { totalReports, newReports, inProgressReports, resolvedReports });
+    }
+    
+    // تحميل البلاغات عند تحميل الصفحة
+    document.addEventListener('DOMContentLoaded', function() {
+      try {
+        // تهيئة Supabase
+        if (!window.supabase) {
+          window.supabaseConfig.initSupabase();
+        }
+        
+        // التحقق من نجاح التهيئة
+        if (!window.supabase) {
+          console.error('فشل في تهيئة Supabase');
+          alert('حدث خطأ في الاتصال بقاعدة البيانات. الرجاء تحديث الصفحة والمحاولة مرة أخرى.');
+          return;
+        }
+        
+        // تحميل البلاغات
+        loadReports();
+      } catch (err) {
+        console.error('خطأ في تهيئة Supabase:', err);
+        alert('حدث خطأ في الاتصال بقاعدة البيانات. الرجاء تحديث الصفحة والمحاولة مرة أخرى.');
+      }
+    });
+    
+    const reportForm = document.getElementById('reportForm');
+    if (reportForm){
+      reportForm.addEventListener('submit', async function(e){
+        e.preventDefault();
+        
+        // تعطيل زر الإرسال أثناء المعالجة
+        const submitButton = this.querySelector('button[type="submit"]');
+        if (submitButton) {
+          submitButton.disabled = true;
+          submitButton.innerHTML = 'جاري الإرسال...';
+        }
+        
+        try {
+          // تأكد من تهيئة Supabase
+          if (!window.supabase) {
+            window.supabaseConfig.initSupabase();
+          }
+          
+          // التحقق من نجاح التهيئة
+          if (!window.supabase) {
+            throw new Error('فشل في تهيئة Supabase');
+          }
+          
+          // تجميع بيانات النموذج
+          const data = {
+            title: document.getElementById('title').value,
+            description: document.getElementById('description').value,
+            district: document.getElementById('district').value,
+            commune: document.getElementById('commune').value,
+            category: document.getElementById('category').value,
+            priority: (document.getElementById('priority')||{value:'medium'}).value,
+            internalNote: (document.getElementById('internalNote')||{value:''}).value,
+            status: 'new',
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+            created_by: localStorage.getItem('userId') || null
+          };
+          
+          // حفظ البلاغ في قاعدة البيانات
+          console.log('جاري حفظ البلاغ في قاعدة البيانات:', data);
+          const { report, error } = await window.supabaseConfig.saveReport(data);
+          
+          if (error) {
+            console.error('Error saving report:', error);
+            let errorMessage = 'حدث خطأ أثناء حفظ البلاغ. الرجاء المحاولة مرة أخرى.';
+            
+            // إضافة تفاصيل الخطأ إذا كانت متوفرة
+            if (error.message) {
+              console.error('Error message:', error.message);
+              if (error.message.includes('duplicate key')) {
+                errorMessage = 'هذا البلاغ موجود بالفعل. الرجاء تعديل البيانات والمحاولة مرة أخرى.';
+              } else if (error.message.includes('not found')) {
+                errorMessage = 'لم يتم العثور على جدول البلاغات. الرجاء التواصل مع المسؤول.';
+              } else if (error.message.includes('permission denied')) {
+                errorMessage = 'ليس لديك صلاحية لإضافة بلاغات. الرجاء تسجيل الدخول أولاً.';
+              }
+            }
+            
+            alert(errorMessage);
+            return;
+          }
+          
+          // إضافة البلاغ الجديد إلى المعرض
+          addReportToGallery(report || data);
+          
+          console.log('تم إرسال البلاغ:', report || data);
+          alert('تم إرسال البلاغ بنجاح!');
+          
+          // إعادة تعيين النموذج
+          this.reset();
+          const pb=document.getElementById('prev-before'); if(pb) pb.innerHTML='';
+          const pa=document.getElementById('prev-after'); if(pa) pa.innerHTML='';
+        } catch (err) {
+          console.error('Error in form submission:', err);
+          alert('حدث خطأ أثناء إرسال البلاغ. الرجاء المحاولة مرة أخرى.');
+        } finally {
+          // إعادة تفعيل زر الإرسال
+          if (submitButton) {
+            submitButton.disabled = false;
+            submitButton.innerHTML = '📤 إرسال البلاغ';
+          }
+        }
+      });
+
+      const beforeInput=document.getElementById('before');
+      const afterInput=document.getElementById('after');
+      if(beforeInput) beforeInput.addEventListener('change', (e)=> previewImage(e.target,'prev-before'));
+      if(afterInput)  afterInput.addEventListener('change', (e)=> previewImage(e.target,'prev-after'));
+
+      function previewImage(input, previewId){
+        const holder=document.getElementById(previewId);
+        if(!holder) return; holder.innerHTML='';
+        if(input.files && input.files[0]){
+          const reader=new FileReader();
+          reader.onload=(ev)=>{
+            const img=new Image();
+            img.src=ev.target.result; img.style.maxWidth='100%'; img.style.borderRadius='8px';
+            holder.appendChild(img);
+          };
+          reader.readAsDataURL(input.files[0]);
+        }
+      }
+    }
+
+    // تمرير ناعم للروابط الداخلية
+    document.querySelectorAll('a[href^="#"]').forEach(a=>{
+      a.addEventListener('click', function(e){
+        const id = this.getAttribute('href');
+        if(id && id.startsWith('#') && id.length>1){
+          e.preventDefault();
+          document.querySelector(id).scrollIntoView({behavior:'smooth'});
+        }
+      });
+    });
+  </script>
+  
+  <!-- Supabase -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase-config.js"></script>
+</body>
+</html>
